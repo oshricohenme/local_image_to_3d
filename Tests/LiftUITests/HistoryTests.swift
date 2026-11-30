@@ -17,7 +17,17 @@ import Testing
     @Test func viewerFollowsTheFileType() {
         #expect(ViewerKind.of("/x/a.GLB") == .mesh && ViewerKind.of("a.usdz") == .mesh)
         #expect(ViewerKind.of("a.webp") == .image && ViewerKind.of("a.mov") == .video && ViewerKind.of("a.wav") == .audio)
-        #expect(ViewerKind.of("rigged.fbx") == .none)
+        #expect(ViewerKind.of("rigged.fbx") == .none && ViewerKind.of("motion.bvh") == .none)
+    }
+
+    @Test func theViewerSkipsAnOutputItCannotShow() {
+        let at = Date()
+        let job = JobRecord(id: "j", title: "t", priority: .normal, position: 1, source: .ui, state: .succeeded, forceStart: false,
+                            currentStep: 0, createdAt: at, updatedAt: at)
+        let step = StepRecord(jobId: "j", idx: 0, recipe: "r", task: "t", inputs: [:], settings: [:], state: .succeeded,
+                              outputs: ["/w/motion.bvh", "/w/preview.glb"])
+        #expect(HistoryModel.viewable(JobView(job: job, steps: [step])) == "/w/preview.glb")
+        #expect(JobView(job: job, steps: [step]).outputs.first == "/w/motion.bvh")  // chains still take the first
     }
 
     @Test func aCleanedUpJobShowsItsExportedModel() {

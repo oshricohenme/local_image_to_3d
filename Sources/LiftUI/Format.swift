@@ -102,6 +102,7 @@ public enum Format {
         case .riggedMesh: "Rigged"
         case .video: "Video"
         case .audio: "Audio"
+        case .motion: "Motion"
         }
     }
 
@@ -153,6 +154,7 @@ public extension IOType {
         case .mesh, .riggedMesh: ["glb", "gltf", "fbx", "obj"]
         case .video: ["mp4", "mov"]
         case .audio: ["wav", "mp3", "flac", "m4a"]
+        case .motion: ["bvh", "fbx", "glb", "gltf"]
         }
     }
 }

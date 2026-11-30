@@ -3,7 +3,7 @@ import LiftCore
 
 /// The Models library's filter chips.
 public enum LibraryFilter: String, CaseIterable, Sendable {
-    case all = "All", installed = "Installed", photo = "Photo to 3D", rigging = "Rigging", image = "Images", music = "Music", audio = "Audio", video = "Video"
+    case all = "All", installed = "Installed", photo = "Photo to 3D", rigging = "Rigging", image = "Images", music = "Music", audio = "Audio", video = "Video", motion = "Motion"
 }
 
 /// The one thing a card offers.
@@ -40,6 +40,7 @@ public enum Library {
             case .music: m.recipe.tasks.contains { $0.modality == "music" }
             case .audio: m.recipe.tasks.contains { $0.modality == "audio" }
             case .video: m.recipe.tasks.contains { $0.modality == "video" }
+            case .motion: m.recipe.tasks.contains { $0.modality == "motion" }
             }
             let a = m.recipe.attribution
             return kept && (query.isEmpty || ([m.name, m.recipe.description ?? "", a.project] + a.authors).contains {

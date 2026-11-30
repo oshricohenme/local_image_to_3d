@@ -29,7 +29,7 @@ public struct TaskChip: Identifiable, Sendable {
 /// follow-up step, priority and export options. It builds requests; the user decides everything.
 @MainActor @Observable
 public final class GenerateModel {
-    public nonisolated static let modalities = [("3d", "3D"), ("image", "Image"), ("music", "Music"), ("video", "Video"), ("audio", "Audio")]
+    public nonisolated static let modalities = [("3d", "3D"), ("image", "Image"), ("music", "Music"), ("video", "Video"), ("audio", "Audio"), ("motion", "Motion")]
 
     public var models: [ModelView] = [] {
         didSet { reconcile() }

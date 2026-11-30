@@ -93,5 +93,6 @@ import Testing
     @Test func chainTypes() {
         #expect(IOType.mesh.accepts(.mesh) && IOType.mesh.accepts(.riggedMesh))
         #expect(!IOType.riggedMesh.accepts(.mesh) && !IOType.image.accepts(.mesh))
+        #expect(IOType.motion.accepts(.motion) && !IOType.motion.accepts(.mesh) && !IOType.mesh.accepts(.motion))
     }
 }

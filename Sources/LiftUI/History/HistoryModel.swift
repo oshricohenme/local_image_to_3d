@@ -3,7 +3,7 @@ import LiftCore
 import Observation
 
 public enum HistoryFilter: Hashable, Sendable, CaseIterable {
-    case all, modality3d, image, music, video, audio, rigged, failed
+    case all, modality3d, image, music, video, audio, motion, rigged, failed
 
     public var label: String {
         switch self {
@@ -13,6 +13,7 @@ public enum HistoryFilter: Hashable, Sendable, CaseIterable {
         case .music: "Music"
         case .video: "Video"
         case .audio: "Audio"
+        case .motion: "Motion"
         case .rigged: "Rigged"
         case .failed: "Failed"
         }
@@ -43,6 +44,7 @@ public final class HistoryModel {
         case .music: return JobFilter(states: finished, modality: "music", text: text)
         case .video: return JobFilter(states: finished, modality: "video", text: text)
         case .audio: return JobFilter(states: finished, modality: "audio", text: text)
+        case .motion: return JobFilter(states: finished, modality: "motion", text: text)
         case .failed: return JobFilter(states: [.failed], text: text)
         }
     }
@@ -57,9 +59,11 @@ public final class HistoryModel {
     /// What the viewer shows: the job's own first output, or once its files were cleaned up after
     /// exporting, the exported GLB (or USDZ).
     public static func viewable(_ v: JobView) -> String? {
-        if !v.job.cleanedUp { return v.outputs.first }
+        // The first output is what chains use, but it may be a file the viewer can't show (motion.bvh next to preview.glb).
+        let shown = v.outputs.first { ViewerKind.of($0) != .none } ?? v.outputs.first
+        if !v.job.cleanedUp { return shown }
         if let folder = v.job.exports.first(where: { $0.format == .original && $0.path != nil })?.path,
-           let first = v.outputs.first {
+           let first = shown {
             return URL(filePath: folder).appending(path: URL(filePath: first).lastPathComponent).path
         }
         return v.job.exports.first { $0.format == .glb && $0.path != nil }?.path ?? v.job.exports.first { $0.format == .usdz && $0.path != nil }?.path

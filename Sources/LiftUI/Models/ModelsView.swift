@@ -102,16 +102,18 @@ struct PreviewImage: View {
     let symbol: String
 
     var body: some View {
-        ZStack {
-            Rectangle().fill(.quaternary.opacity(0.6))
-            Image(systemName: symbol).font(.system(size: 36)).foregroundStyle(.secondary)
-            if let url {
-                AsyncImage(url: url) { phase in
-                    if let image = phase.image { image.resizable().scaledToFill() }
+        // The rectangle takes the size it's offered and the image is only an overlay on it: as a ZStack child, a
+        // scaled-to-fill image wider than the card (Kimodo's banner) set the ZStack's width and pushed the card out.
+        Rectangle().fill(.quaternary.opacity(0.6))
+            .overlay { Image(systemName: symbol).font(.system(size: 36)).foregroundStyle(.secondary) }
+            .overlay {
+                if let url {
+                    AsyncImage(url: url) { phase in
+                        if let image = phase.image { image.resizable().scaledToFill() }
+                    }
                 }
             }
-        }
-        .clipped()
+            .clipped()
         .accessibilityHidden(true)
     }
 }

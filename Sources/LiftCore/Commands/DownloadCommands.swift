@@ -279,7 +279,8 @@ struct DownloadFailure: Error {
         let text: String
         if case LiftError.commandFailed(_, _, let tail) = error { text = tail.joined(separator: "\n") } else { text = "\(error)" }
         func has(_ pattern: String) -> Bool { text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil }
-        if has(#"GatedRepoError|Cannot access gated repo|Access to model .* is restricted|\b40[13] Client Error"#) {
+        // "Access denied. … requires approval.": how newer hf CLIs word a GatedRepoError (no key, or no approval yet).
+        if has(#"GatedRepoError|Cannot access gated repo|Access to model .* is restricted|\b40[13] Client Error|Access denied\. .*requires approval"#) {
             kind = .gated
         } else if has(#"ConnectionError|ConnectTimeout|ReadTimeout|Timeout|Max retries exceeded|Connection (reset|refused|aborted)|"#
                       + #"Temporary failure in name resolution|nodename nor servname|Network is unreachable|IncompleteRead|ChunkedEncodingError|5\d\d Server Error"#) {

@@ -81,7 +81,7 @@ paths:
             type: array
             items: { $ref: '#/components/schemas/JobState' }
         - { name: recipe, in: query, description: Only jobs with a step of this recipe., schema: { type: string } }
-        - { name: modality, in: query, description: 'Only jobs with a step of this modality (3d, image, video, audio).', schema: { type: string } }
+        - { name: modality, in: query, description: 'Only jobs with a step of this modality (3d, image, music, video, audio, motion).', schema: { type: string } }
         - { name: text, in: query, description: Case-insensitive match on the title., schema: { type: string } }
       responses:
         '200':
