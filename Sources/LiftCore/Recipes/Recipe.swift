@@ -2,7 +2,7 @@ import Foundation
 import Yams
 
 public enum IOType: String, Codable, Sendable, CaseIterable {
-    case text, image, imageSet = "image_set", mesh, riggedMesh = "rigged_mesh", video, audio
+    case text, image, imageSet = "image_set", mesh, riggedMesh = "rigged_mesh", video, audio, motion
 
     /// Whether a step whose first input is `self` can follow a step that outputs `output` (spec §4).
     public func accepts(_ output: IOType) -> Bool {

@@ -187,7 +187,7 @@ tasks:
   `lift_worker`. Workers run the installed copy of the recipe in `models/<id>/recipe/`.
 - **Scheduler:** each waiting job is judged on its own, so a large job waiting for memory doesn't block a
   smaller job behind it. `force_start` doesn't override a paused queue.
-- **Input types:** `text`, `image`, `image_set` (multi-view), `mesh`, `video`, `audio`. **Output types:** `mesh`, `rigged_mesh`, `image`, `video`, `audio`.
+- **Input types:** `text`, `image`, `image_set` (multi-view), `mesh`, `rigged_mesh`, `video`, `audio`, `motion` (a BVH, FBX or GLB animation). **Output types:** `mesh`, `rigged_mesh`, `image`, `video`, `audio`, `motion`.
 - **Modality** groups tasks into the UI tabs (3D, Image, Video, Audio).
 - **Settings** generate the UI form and validate HTTP/MCP input. Types: `int`, `float`, `bool`, `enum`,
   `string`, `path`, with `min`/`max`/`options`/`default`/`help`/`group`.

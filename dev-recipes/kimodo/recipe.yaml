@@ -1,0 +1,88 @@
+# NVIDIA Kimodo (nv-tlabs/kimodo) on MPS, no lift_shim. Kimodo's MotionCorrection (foot clean-up, C++ written for
+# x86 SSE/AVX) is built for Apple Silicon in prepare, with sse2neon and files/motion_correction_neon.py: prepare runs
+# after the recipe is copied into the model's folder, install doesn't.
+schema: 2
+id: kimodo
+name: Kimodo
+description: >-
+  Makes a 3D human motion from a text description, such as "a zombie shuffles forward" or "a person turns on the
+  spot". The result is a BVH animation on NVIDIA's SOMA skeleton, which Retarget puts onto a rigged character.
+  Needs about 20 GB of memory, most of it for its text encoder (Meta's Llama 3 8B, which needs Meta's approval on
+  Hugging Face).
+publisher: NVIDIA
+license: Apache-2.0
+homepage: https://research.nvidia.com/labs/sil/projects/kimodo/
+repo: https://github.com/nv-tlabs/kimodo
+commit: e1c219c99b4b94ba48be1fb6a1cbc64ecee4c954
+python: "3.11"
+platform: { status: supported }
+install:
+  - uv pip install torch==2.14.1
+  # MotionCorrection's setup.py build fails on arm64 (-msse4.1 -mavx); prepare builds it.
+  - SKIP_MOTION_CORRECTION_IN_SETUP=1 uv pip install ./repo
+  # bpy: files/preview.py turns the BVH into a GLB Lift's viewer can play. It pins numpy 1.26, which Kimodo accepts.
+  - uv pip install bpy==4.5.17 huggingface_hub pybind11 cmake
+  - '{ [ -d deps/sse2neon/.git ] || git clone --filter=blob:none https://github.com/DLTcollab/sse2neon deps/sse2neon; } && git -C deps/sse2neon fetch -q origin && git -C deps/sse2neon checkout -qf 2272251cc3ad9cba8b8c47c4065811cfb396b802'
+prepare:
+  - rm -rf deps/MotionCorrection && cp -R repo/MotionCorrection deps/MotionCorrection && cp deps/sse2neon/sse2neon.h deps/MotionCorrection/src/cpp/Math/
+  - python recipe/files/motion_correction_neon.py deps/MotionCorrection
+  - uv pip install --no-build-isolation ./deps/MotionCorrection
+attribution:   # spec §4a; facts from the README, LICENSE and ATTRIBUTIONS.MD at the pin and the Hugging Face cards
+  project: Kimodo
+  authors: [NVIDIA Spatial Intelligence Lab (nv-tlabs)]
+  homepage: https://research.nvidia.com/labs/sil/projects/kimodo/
+  repo: https://github.com/nv-tlabs/kimodo
+  paper:
+    title: "Kimodo: Controllable Kinematic Motion Diffusion at Scale"
+    url: https://arxiv.org/abs/2603.15546
+  license: { spdx: Apache-2.0, url: https://github.com/nv-tlabs/kimodo/blob/e1c219c99b4b94ba48be1fb6a1cbc64ecee4c954/LICENSE }
+  components:
+    - { name: Kimodo-SOMA-RP-v1.2 weights, role: model weights, url: https://huggingface.co/nvidia/Kimodo-SOMA-RP-v1.2,
+        license: { spdx: LicenseRef-NVIDIA-Open-Model-License, url: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/ } }
+    - { name: Meta Llama 3 8B Instruct, role: text encoder base model, url: https://huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct,
+        license: { spdx: LicenseRef-Llama-3-Community, url: https://huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct/blob/main/LICENSE },
+        restrictions: ["Meta's Acceptable Use Policy applies", "show \"Built with Meta Llama 3\" when redistributing"] }
+    - { name: LLM2Vec Llama 3 8B adapters by McGill NLP, role: text encoder adapters, url: https://huggingface.co/McGill-NLP/LLM2Vec-Meta-Llama-3-8B-Instruct-mntp-supervised,
+        license: { spdx: MIT, url: https://github.com/McGill-NLP/llm2vec/blob/main/LICENSE } }
+    - { name: sse2neon, role: SSE-to-NEON header for MotionCorrection on Apple Silicon, url: https://github.com/DLTcollab/sse2neon,
+        license: { spdx: MIT, url: https://github.com/DLTcollab/sse2neon/blob/2272251cc3ad9cba8b8c47c4065811cfb396b802/LICENSE } }
+    - { name: Blender (bpy), role: preview GLB, url: https://www.blender.org, license: { spdx: GPL-2.0-or-later, url: https://www.blender.org/about/license/ } }
+weights:
+  - { repo: meta-llama/Meta-Llama-3-8B-Instruct, gated: true, files: [config.json, generation_config.json, model.safetensors.index.json,
+      model-00001-of-00004.safetensors, model-00002-of-00004.safetensors, model-00003-of-00004.safetensors, model-00004-of-00004.safetensors,
+      special_tokens_map.json, tokenizer.json, tokenizer_config.json] }   # not original/ (16 GB more of the same weights)
+  - { repo: McGill-NLP/LLM2Vec-Meta-Llama-3-8B-Instruct-mntp }
+  - { repo: McGill-NLP/LLM2Vec-Meta-Llama-3-8B-Instruct-mntp-supervised }
+  - { repo: nvidia/Kimodo-SOMA-RP-v1.2 }
+resources:
+  memory_gb: 22
+  disk_gb: 24
+stages:
+  - { pattern: '^\[Stage\] (?P<name>.+)$' }
+  - { pattern: '(?P<pct>\d+)%\|' }
+errors:   # plain messages for known failures (shown instead of the raw error; the log keeps the details)
+  - { match: "GatedRepoError|gated repo|meta-llama/Meta-Llama-3-8B-Instruct.*(401|403)", message: "Kimodo's text encoder is Meta's Llama 3 8B Instruct, which needs Meta's approval. Accept Meta's terms at huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct with the Hugging Face account whose key Lift has, then try again." }
+  - { match: "MPS backend out of memory|out of memory", message: "Kimodo ran out of memory (it needs about 20 GB). Close other apps or unload other models, then try again." }
+  - { match: "Describe the motion", message: "Describe the motion, e.g. \"A person walks forward slowly.\"" }
+tasks:
+  - id: text_to_motion
+    modality: motion
+    label: Text → motion
+    inputs: [{ name: prompt, type: text }]
+    output: motion
+    entry: kimodo.scripts.generate (mirrored in launcher.py, on MPS)
+    settings:   # generate.py's flags that apply without constraints, with its defaults
+      - { key: duration, label: Seconds, type: float, default: 5.0, min: 1, max: 30, group: basic, help: "How long the motion lasts. Several sentences (split by periods) play one after another, each this long." }
+      - { key: seed, label: Variation, type: int, default: 1, min: 0, group: basic, help: "Change this number to get a different motion for the same text." }
+      - { key: steps, label: Denoising steps, type: int, default: 100, min: 10, max: 1000, group: advanced, help: "More steps take longer; 100 is upstream's default." }
+      - { key: text_guidance, label: Text guidance, type: float, default: 2.0, min: 0, max: 10, group: advanced, help: "How closely the motion follows the text. 0 turns guidance off." }
+      - { key: transition_frames, label: Transition frames, type: int, default: 5, min: 0, max: 60, group: advanced, help: "Frames used to blend one sentence's motion into the next." }
+      - { key: clean_up_feet, label: Clean up foot sliding, type: bool, default: true, group: advanced, help: "Kimodo's post-processing that keeps planted feet from sliding." }
+      # On: the BVH's rest pose stands upright, which Retarget and most tools need. Upstream's default (off) writes the
+      # BONES-SEED rest pose, whose bones lie along one axis.
+      - { key: standard_tpose, label: T-pose rest pose, type: bool, default: true, group: advanced, help: "Give the BVH a standing T-pose as its rest pose (needed by Retarget and most tools). Off: the BONES-SEED dataset's rest pose." }
+    phases:
+      - { match: "Loading" }
+      - { match: "Making the motion" }
+      - { match: "Saving the motion" }
+      - { match: "Making the preview" }

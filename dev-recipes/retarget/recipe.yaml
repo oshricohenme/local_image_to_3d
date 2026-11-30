@@ -1,0 +1,170 @@
+# Retarget: Lift's own recipe (no upstream model). Blender (bpy) moves a motion from one skeleton onto another; see
+# files/retarget_core.py for how rigs are read (by shape, so UniRig's numbered bones work) and how the motion moves.
+# Quaternius' Universal Animation Library 1 and 2 (CC0) are downloaded from OpenGameArt in prepare, checked by sha256.
+# Epic's mannequin clips can't be shipped or downloaded (Epic's license keeps Epic content inside Unreal Engine
+# projects): the retarget task takes the owner's own clips, exported from Unreal as FBX.
+schema: 2
+id: retarget
+name: Retarget
+description: >-
+  Puts a motion onto a rigged character: a Kimodo motion, a clip exported from Unreal Engine (such as the mannequin's
+  pistol moves) or any BVH, FBX or GLB animation, or one of the 86 free Quaternius clips that come with it (idles,
+  walks, hit reactions, deaths, a fall and get-up, zombie moves). Works on human characters, including ones
+  UniRig rigged.
+publisher: Lift
+license: MIT
+homepage: https://github.com/oshricohenme/local_image_to_3d
+python: "3.11"
+platform: { status: supported }
+install:
+  - uv pip install bpy==4.5.17
+prepare:
+  - mkdir -p clips && cd clips && curl -fsSL -o ual1.zip https://opengameart.org/sites/default/files/universal_animation_librarystandard.zip && curl -fsSL -o ual2.zip https://opengameart.org/sites/default/files/universal_animation_library_2standard.zip
+  - cd clips && printf '%s  %s\n' 18ff1a7215f4852b320203e8aaf02a1578b5c8eef9027fbaedfcedc7b85a3ac2 ual1.zip ec0e40d6d78fe9aaad59e322f40865a8675c22f0745e291622e54520391a9217 ual2.zip | shasum -a 256 -c
+  - cd clips && rm -rf ual1 ual2 && unzip -q ual1.zip -d ual1 && unzip -q ual2.zip -d ual2 && rm ual1.zip ual2.zip
+attribution:   # spec §4a
+  project: Retarget (Lift)
+  authors: [Lift]
+  homepage: https://github.com/oshricohenme/local_image_to_3d
+  license: { spdx: MIT, url: https://github.com/oshricohenme/local_image_to_3d }
+  components:
+    - { name: Universal Animation Library by Quaternius, role: built-in clips, url: https://quaternius.com/packs/universalanimationlibrary.html,
+        license: { spdx: CC0-1.0, url: https://creativecommons.org/publicdomain/zero/1.0/ } }
+    - { name: Universal Animation Library 2 by Quaternius, role: built-in clips, url: https://quaternius.com/packs/universalanimationlibrary2.html,
+        license: { spdx: CC0-1.0, url: https://creativecommons.org/publicdomain/zero/1.0/ } }
+    - { name: Blender (bpy), role: reading, retargeting and saving animations, url: https://www.blender.org, license: { spdx: GPL-2.0-or-later, url: https://www.blender.org/about/license/ } }
+resources:
+  memory_gb: 2
+  disk_gb: 1.5
+stages:
+  - { pattern: '^\[Stage\] (?P<name>.+)$' }
+  - { pattern: '^(?P<name>Retargeting):\s*(?P<pct>\d+)%\|' }
+errors:   # plain messages for known failures (shown instead of the raw error; the log keeps the details)
+  - { match: "couldn't find the hips", message: "Retarget couldn't find this character's hips, legs and spine. It works on human characters; for one UniRig rigged, try another Variation there." }
+  - { match: "too little in common", message: "The motion's skeleton and the character's skeleton are too different to match up. Retarget works on human skeletons." }
+  - { match: "has no skeleton", message: "One of the files has no skeleton. The character needs a rig (UniRig can add one), and the motion must be an animation." }
+  - { match: "has no clip named", message: "That file has no clip with this name. The log lists the clips it has." }
+  - { match: "must be a BVH, FBX or GLB", message: "Retarget reads BVH, FBX and GLB files." }
+tasks:
+  - id: retarget
+    modality: 3d
+    label: Motion + rigged model → animated model
+    inputs: [{ name: motion, type: motion }, { name: character, type: rigged_mesh }]
+    output: rigged_mesh
+    entry: launcher:run → files/retarget_job.py
+    settings:
+      - { key: clip, label: Clip name, type: string, default: "", group: basic, help: "For a file with several clips (such as an Unreal export), the one to use. Empty: the file's only or first clip." }
+      - { key: format, label: File type, type: enum, options: [glb, fbx], default: glb, group: basic, help: "GLB works almost everywhere; FBX is common in game engines." }
+      - { key: in_place, label: In place, type: bool, default: false, group: advanced, help: "Keep the character over one spot instead of travelling with the motion." }
+    phases:
+      - { match: "Reading the character" }
+      - { match: "Reading the motion" }
+      - { match: "Moving the motion" }
+      - { match: "Saving" }
+  - id: clip
+    modality: 3d
+    label: Rigged model → animated model (Quaternius clip)
+    inputs: [{ name: character, type: rigged_mesh }]
+    output: rigged_mesh
+    entry: launcher:run → files/retarget_job.py
+    settings:
+      - key: clip
+        label: Clip
+        type: enum
+        default: UAL1/Idle_Loop
+        group: basic
+        help: "Quaternius' Universal Animation Library 1 or 2. _Loop clips repeat; _RM clips move the character (root motion)."
+        options:
+          - UAL1/Crouch_Fwd_Loop
+          - UAL1/Crouch_Idle_Loop
+          - UAL1/Dance_Loop
+          - UAL1/Death01
+          - UAL1/Driving_Loop
+          - UAL1/Fixing_Kneeling
+          - UAL1/Hit_Chest
+          - UAL1/Hit_Head
+          - UAL1/Idle_Loop
+          - UAL1/Idle_Talking_Loop
+          - UAL1/Idle_Torch_Loop
+          - UAL1/Interact
+          - UAL1/Jog_Fwd_Loop
+          - UAL1/Jump_Land
+          - UAL1/Jump_Loop
+          - UAL1/Jump_Start
+          - UAL1/PickUp_Table
+          - UAL1/Pistol_Aim_Down
+          - UAL1/Pistol_Aim_Neutral
+          - UAL1/Pistol_Aim_Up
+          - UAL1/Pistol_Idle_Loop
+          - UAL1/Pistol_Reload
+          - UAL1/Pistol_Shoot
+          - UAL1/Punch_Cross
+          - UAL1/Punch_Jab
+          - UAL1/Push_Loop
+          - UAL1/Roll
+          - UAL1/Roll_RM
+          - UAL1/Sitting_Enter
+          - UAL1/Sitting_Exit
+          - UAL1/Sitting_Idle_Loop
+          - UAL1/Sitting_Talking_Loop
+          - UAL1/Spell_Simple_Enter
+          - UAL1/Spell_Simple_Exit
+          - UAL1/Spell_Simple_Idle_Loop
+          - UAL1/Spell_Simple_Shoot
+          - UAL1/Sprint_Loop
+          - UAL1/Swim_Fwd_Loop
+          - UAL1/Swim_Idle_Loop
+          - UAL1/Sword_Attack
+          - UAL1/Sword_Attack_RM
+          - UAL1/Sword_Idle
+          - UAL1/Walk_Formal_Loop
+          - UAL1/Walk_Loop
+          - UAL2/Chest_Open
+          - UAL2/ClimbUp_1m_RM
+          - UAL2/Consume
+          - UAL2/Farm_Harvest
+          - UAL2/Farm_PlantSeed
+          - UAL2/Farm_Watering
+          - UAL2/Hit_Knockback
+          - UAL2/Hit_Knockback_RM
+          - UAL2/Idle_FoldArms_Loop
+          - UAL2/Idle_Lantern_Loop
+          - UAL2/Idle_No_Loop
+          - UAL2/Idle_Rail_Call
+          - UAL2/Idle_Rail_Loop
+          - UAL2/Idle_Shield_Break
+          - UAL2/Idle_Shield_Loop
+          - UAL2/Idle_TalkingPhone_Loop
+          - UAL2/LayToIdle
+          - UAL2/Melee_Hook
+          - UAL2/Melee_Hook_Rec
+          - UAL2/NinjaJump_Idle_Loop
+          - UAL2/NinjaJump_Land
+          - UAL2/NinjaJump_Start
+          - UAL2/OverhandThrow
+          - UAL2/Shield_Dash_RM
+          - UAL2/Shield_OneShot
+          - UAL2/Slide_Exit
+          - UAL2/Slide_Loop
+          - UAL2/Slide_Start
+          - UAL2/Sword_Block
+          - UAL2/Sword_Dash_RM
+          - UAL2/Sword_Regular_A
+          - UAL2/Sword_Regular_A_Rec
+          - UAL2/Sword_Regular_B
+          - UAL2/Sword_Regular_B_Rec
+          - UAL2/Sword_Regular_C
+          - UAL2/Sword_Regular_Combo
+          - UAL2/TreeChopping_Loop
+          - UAL2/Walk_Carry_Loop
+          - UAL2/Yes
+          - UAL2/Zombie_Idle_Loop
+          - UAL2/Zombie_Scratch
+          - UAL2/Zombie_Walk_Fwd_Loop
+      - { key: format, label: File type, type: enum, options: [glb, fbx], default: glb, group: basic, help: "GLB works almost everywhere; FBX is common in game engines." }
+      - { key: in_place, label: In place, type: bool, default: false, group: advanced, help: "Keep the character over one spot instead of travelling with the motion." }
+    phases:
+      - { match: "Reading the character" }
+      - { match: "Reading the motion" }
+      - { match: "Moving the motion" }
+      - { match: "Saving" }
