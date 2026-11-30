@@ -29,7 +29,16 @@ def load(ctx):
     from kimodo import load_model
 
     print("[Stage] Loading Kimodo and its text encoder (Llama 3 8B, about 16 GB)", flush=True)
-    return load_model(MODEL, device="mps", default_family="Kimodo")
+    # Kimodo keeps its normalisation stats and rest skeleton in float64, which MPS can't hold: build it on the CPU,
+    # make those float32, then move it. (The text encoder isn't a submodule; TEXT_ENCODER_DEVICE already put it on MPS.)
+    model = load_model(MODEL, device="cpu", default_family="Kimodo")
+    for mod in model.modules():
+        for name, buf in mod._buffers.items():
+            if buf is not None and buf.dtype == torch.float64:
+                mod._buffers[name] = buf.float()
+    model.to("mps")
+    model.device = "mps"
+    return model
 
 
 def run(model, job):

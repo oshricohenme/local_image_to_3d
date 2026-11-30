@@ -7,7 +7,7 @@ name: Kimodo
 description: >-
   Makes a 3D human motion from a text description, such as "a zombie shuffles forward" or "a person turns on the
   spot". The result is a BVH animation on NVIDIA's SOMA skeleton, which Retarget puts onto a rigged character.
-  Needs about 20 GB of memory, most of it for its text encoder (Meta's Llama 3 8B, which needs Meta's approval on
+  Needs about 24 GB of memory, most of it for its text encoder (Meta's Llama 3 8B, which needs Meta's approval on
   Hugging Face).
 publisher: NVIDIA
 license: Apache-2.0
@@ -55,14 +55,14 @@ weights:
   - { repo: McGill-NLP/LLM2Vec-Meta-Llama-3-8B-Instruct-mntp-supervised }
   - { repo: nvidia/Kimodo-SOMA-RP-v1.2 }
 resources:
-  memory_gb: 22
+  memory_gb: 24  # measured: 23.8 GB peak on an M-series Mac (Llama in bf16 plus Kimodo)
   disk_gb: 24
 stages:
   - { pattern: '^\[Stage\] (?P<name>.+)$' }
   - { pattern: '(?P<pct>\d+)%\|' }
 errors:   # plain messages for known failures (shown instead of the raw error; the log keeps the details)
   - { match: "GatedRepoError|gated repo|meta-llama/Meta-Llama-3-8B-Instruct.*(401|403)", message: "Kimodo's text encoder is Meta's Llama 3 8B Instruct, which needs Meta's approval. Accept Meta's terms at huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct with the Hugging Face account whose key Lift has, then try again." }
-  - { match: "MPS backend out of memory|out of memory", message: "Kimodo ran out of memory (it needs about 20 GB). Close other apps or unload other models, then try again." }
+  - { match: "MPS backend out of memory|out of memory", message: "Kimodo ran out of memory (it needs about 24 GB). Close other apps or unload other models, then try again." }
   - { match: "Describe the motion", message: "Describe the motion, e.g. \"A person walks forward slowly.\"" }
 tasks:
   - id: text_to_motion

@@ -10,9 +10,15 @@ from conftest import FakeJob, defaults, module
 class FakeModel:
     fps = 30
 
-    def __init__(self):
-        self.calls = []
+    def __init__(self, device):
+        self.calls, self.device = [], device
         self.skeleton = FakeSkeleton()
+
+    def modules(self):
+        return []
+
+    def to(self, device):
+        self.moved = device
 
     def __call__(self, texts, num_frames, **kw):
         self.calls.append((texts, num_frames, kw))
@@ -41,7 +47,7 @@ def kimodo(launcher, monkeypatch):
         return texts, [int(float(duration) * fps)] * len(texts)
 
     fakes = {
-        "kimodo": module("kimodo", load_model=lambda name, device, default_family: FakeModel()),
+        "kimodo": module("kimodo", load_model=lambda name, device, default_family: FakeModel(device)),
         "kimodo.exports": module("kimodo.exports"),
         "kimodo.exports.bvh": module("kimodo.exports.bvh", save_motion_bvh=save_motion_bvh),
         "kimodo.scripts": module("kimodo.scripts"),
@@ -51,7 +57,7 @@ def kimodo(launcher, monkeypatch):
         "kimodo.tools": module("kimodo.tools", seed_everything=seeds.append),
         "motion_correction": module("motion_correction"),
         "motion_correction._motion_correction": module("motion_correction._motion_correction"),
-        "torch": module("torch", from_numpy=lambda a: a),
+        "torch": module("torch", from_numpy=lambda a: a, float64="float64"),
     }
     previews = []
 
@@ -71,6 +77,7 @@ def job(tmp_path, prompt, **changes):
 
 def test_defaults_match_upstream_and_the_bvh_comes_first(kimodo, tmp_path):
     model = kimodo.load({})
+    assert model.moved == "mps" and model.device == "mps"  # built on the CPU (float64 stats), then moved
     out = kimodo.run(model, job(tmp_path, "A zombie shuffles forward. It turns around."))
     assert [p.rsplit("/", 1)[1] for p in out] == ["motion.bvh", "preview.glb"]  # chains into Retarget take the BVH
     texts, frames, kw = model.calls[0]
