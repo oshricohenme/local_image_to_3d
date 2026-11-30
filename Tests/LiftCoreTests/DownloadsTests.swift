@@ -174,9 +174,13 @@ import Testing
         #expect(try await eventually { try await other.lift.downloadsList().first?.state == .done })
     }
 
-    @Test func gatedAccessFailsAtOnceWithTheTermsToAccept() async throws {
+    @Test(arguments: [
+        ["huggingface_hub.errors.GatedRepoError: 403 Client Error. Cannot access gated repo for url https://huggingface.co/org/w1"],
+        ["Error: Access denied. This repository requires approval.", "Hint: set HF_DEBUG=1 as environment variable for full traceback."],  // newer hf CLIs
+    ])
+    func gatedAccessFailsAtOnceWithTheTermsToAccept(output: [String]) async throws {
         let runner = FakeRunner()
-        runner.on("hf download", code: 1, lines: ["huggingface_hub.errors.GatedRepoError: 403 Client Error. Cannot access gated repo for url https://huggingface.co/org/w1"])
+        runner.on("hf download", code: 1, lines: output)
         let rig = try await Self.rig(runner: runner)
         _ = try await rig.lift.modelsDownloadWeights("w1", confirm: true, wait: true)
         let d = try #require(try await rig.lift.downloadsList().first)
